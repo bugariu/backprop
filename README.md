@@ -10,7 +10,7 @@ neurons use the sigmoid function.
 
 The example in `main.cpp` trains a network with two inputs, four hidden neurons
 and three outputs to compute OR, AND and XOR. The start weights are random, so
-the training can get stuck; if the results are wrong, run it again.
+the results differ a little from run to run.
 
 build
 -----

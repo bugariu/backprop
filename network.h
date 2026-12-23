@@ -45,6 +45,8 @@ private:
      */
     class Neuron
     {
+        /// Start weights are drawn from [-limit, limit]. Large ones saturate the sigmoid, and the training gets stuck.
+        static constexpr double START_WEIGHT_LIMIT = 0.5;
     public:
         double              m_Output{0};    ///< @todo comment
         double              m_Net{0};       ///< @todo comment
@@ -63,7 +65,7 @@ private:
             m_Weights.resize(predecessors.size());
             for(auto & it : m_NewWeights)
             {
-                it = 5*(RAND_MAX -2.0*rand())/RAND_MAX;
+                it = START_WEIGHT_LIMIT*(RAND_MAX -2.0*rand())/RAND_MAX;
             }
             SetNewWeights();
         }
