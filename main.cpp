@@ -25,6 +25,8 @@
 
 #include "network.h"
 #include <QDebug>
+#include <cstdlib>
+#include <ctime>
 
 QList<QPair<QVector<double>, QVector<double>>> inputs
 {
@@ -40,7 +42,8 @@ int main(int argc, char *argv[])
     Q_UNUSED(argc);
     Q_UNUSED(argv);
 
-    qsrand(time(0));
+    // the network draws its start weights with rand(), which qsrand() does not seed
+    srand(time(0));
     backprop::Network network{{2, 4, 3}};
 
     double gamma = 0.3;

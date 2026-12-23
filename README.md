@@ -9,7 +9,8 @@ number of layers and their sizes are free to choose, the hidden and output
 neurons use the sigmoid function.
 
 The example in `main.cpp` trains a network with two inputs, four hidden neurons
-and three outputs to compute OR, AND and XOR.
+and three outputs to compute OR, AND and XOR. The start weights are random, so
+the training can get stuck; if the results are wrong, run it again.
 
 development
 -----------
