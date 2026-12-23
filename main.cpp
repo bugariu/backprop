@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
     Q_UNUSED(argc);
     Q_UNUSED(argv);
 
-    // the network draws its start weights with rand(), which qsrand() does not seed
+    // the network draws its start weights with rand()
     srand(time(0));
     backprop::Network network{{2, 4, 3}};
 
