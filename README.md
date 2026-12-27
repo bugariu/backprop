@@ -1,6 +1,8 @@
 backprop
 ==========
 
+<img src="logo.svg" alt="backprop logo" width="160">
+
 about
 -----
 backprop is a small feed-forward neural network with backpropagation, written
