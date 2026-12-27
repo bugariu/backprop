@@ -26,11 +26,19 @@
 #ifndef BACKPROP_NETWORK_H
 #define BACKPROP_NETWORK_H
 
+#include <version>
+#if !defined(__cpp_lib_ranges_zip) || !defined(__cpp_lib_ranges_to_container)
+#error "network.h needs C++23, including std::views::zip, std::views::adjacent and std::ranges::to"
+#endif
+
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
+#include <format>
+#include <ranges>
 #include <stdexcept>
-#include <string>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -180,18 +188,18 @@ public:
      * @param layerSizes number of neurons per layer, from the input to the output layer; at least two layers with at
      *                   least one neuron each
      * @throws std::invalid_argument if there are too few layers or a layer has no neurons
+     * @throws std::length_error or std::bad_alloc if a layer is too large for the memory
      */
-    Network(const std::vector<int> &layerSizes)
+    Network(const std::vector<std::size_t> &layerSizes)
     {
         // check before creating any neuron: a rejected network must not use up random numbers
         CheckLayerSizes(layerSizes);
         // create input layer
-        m_InputLayer.resize(static_cast<std::size_t>(layerSizes[0]));
-        // create layers
-        for(std::size_t i=1; i<layerSizes.size(); i++)
+        m_Layers.emplace_back(layerSizes.front());
+        // create the other layers
+        for(std::size_t neuronCount : layerSizes | std::views::drop(1))
         {
-            const auto neuronCount = static_cast<std::size_t>(layerSizes[i]);
-            const auto predecessorCount = PreviousLayer(i-1).size();
+            const auto predecessorCount = m_Layers.back().size();
             std::vector<Neuron> layer;
             layer.reserve(neuronCount);
             for(std::size_t n=0; n<neuronCount; n++)
@@ -210,28 +218,21 @@ public:
      */
     std::vector<double> FeedForward(const std::vector<double> &inputValues)
     {
-        CheckValueCount("FeedForward", inputValues.size(), "input", m_InputLayer.size());
+        CheckValueCount("FeedForward", inputValues.size(), "input", m_Layers.front().size());
         // set input layer
-        for(std::size_t i=0; i<inputValues.size(); i++)
+        for(auto && [neuron, value] : std::views::zip(m_Layers.front(), inputValues))
         {
-            m_InputLayer[i].m_Output = inputValues[i];
+            neuron.m_Output = value;
         }
         // iterate through layers and compute output
-        for(std::size_t i=0; i<m_Layers.size(); i++)
+        for(auto && [previous, layer] : m_Layers | std::views::pairwise)
         {
-            for(auto & neuron : m_Layers[i])
+            for(auto & neuron : layer)
             {
-                neuron.FeedForward(PreviousLayer(i));
+                neuron.FeedForward(previous);
             }
         }
-        // set result
-        std::vector<double> result;
-        result.reserve(m_Layers.back().size());
-        for(const auto & neuron : m_Layers.back())
-        {
-            result.push_back(neuron.m_Output);
-        }
-        return result;
+        return m_Layers.back() | std::views::transform(&Neuron::m_Output) | std::ranges::to<std::vector>();
     }
     /**
      * @brief Adjusts all weights and biases so that the output gets closer to the expected values.
@@ -244,27 +245,22 @@ public:
     void BackPropagation(const std::vector<double> &outputValues, double gamma)
     {
         CheckValueCount("BackPropagation", outputValues.size(), "output", m_Layers.back().size());
-        // from the last layer back to the first
-        for(std::size_t i=m_Layers.size(); i-- > 0;)
+        // output layer
+        for(auto && [neuron, expected] : std::views::zip(m_Layers.back(), outputValues))
         {
-            auto & layer = m_Layers[i];
+            neuron.BackPropagation(expected-neuron.m_Output, gamma, m_Layers[m_Layers.size()-2]);
+        }
+        // hidden layers, from the last one back to the first
+        for(auto && [previous, layer, successors] : m_Layers | std::views::adjacent<3> | std::views::reverse)
+        {
             for(std::size_t n=0; n<layer.size(); n++)
             {
                 double error = 0;
-                if(i == m_Layers.size()-1)
+                for(const auto & successor : successors)
                 {
-                    // last layer
-                    error = outputValues[n]-layer[n].m_Output;
+                    error += successor.WeightedError(n);
                 }
-                else
-                {
-                    // not last layer
-                    for(const auto & successor : m_Layers[i+1])
-                    {
-                        error += successor.WeightedError(n);
-                    }
-                }
-                layer[n].BackPropagation(error, gamma, PreviousLayer(i));
+                layer[n].BackPropagation(error, gamma, previous);
             }
         }
         // switch to the new weights only now: the errors above are computed with the old ones
@@ -282,32 +278,22 @@ private:
     static constexpr std::size_t MIN_LAYER_COUNT = 2;
 
     /**
-     * @brief Returns the layer before a hidden or output layer.
-     * @param idx index in #m_Layers
-     * @return the input layer for the first index, else the layer before it in #m_Layers
-     */
-    const std::vector<Neuron> &PreviousLayer(std::size_t idx) const
-    {
-        return idx == 0 ? m_InputLayer : m_Layers[idx-1];
-    }
-    /**
      * @brief Throws if a network cannot be built with these layer sizes.
      * @param layerSizes number of neurons per layer
      * @throws std::invalid_argument if there are too few layers or a layer has no neurons
      */
-    static void CheckLayerSizes(const std::vector<int> &layerSizes)
+    static void CheckLayerSizes(const std::vector<std::size_t> &layerSizes)
     {
         if(layerSizes.size() < MIN_LAYER_COUNT)
         {
-            throw std::invalid_argument("Network: " + std::to_string(layerSizes.size()) + " layer(s), at least "
-                                        + std::to_string(MIN_LAYER_COUNT) + " needed");
+            throw std::invalid_argument(std::format("Network: {} layer(s), at least {} needed", layerSizes.size(),
+                                                    MIN_LAYER_COUNT));
         }
         for(std::size_t i=0; i<layerSizes.size(); i++)
         {
-            if(layerSizes[i] < 1)
+            if(layerSizes[i] == 0)
             {
-                throw std::invalid_argument("Network: layerSizes[" + std::to_string(i) + "] is "
-                                            + std::to_string(layerSizes[i]) + ", at least 1 needed");
+                throw std::invalid_argument(std::format("Network: layerSizes[{}] is 0, at least 1 needed", i));
             }
         }
     }
@@ -319,19 +305,21 @@ private:
      * @param neuronCount number of neurons in that layer
      * @throws std::invalid_argument if the numbers differ
      */
-    static void CheckValueCount(const char *caller, std::size_t valueCount, const char *layerName,
+    static void CheckValueCount(std::string_view caller, std::size_t valueCount, std::string_view layerName,
                                 std::size_t neuronCount)
     {
         if(valueCount != neuronCount)
         {
-            throw std::invalid_argument(std::string(caller) + ": " + std::to_string(valueCount) + " value(s) for "
-                                        + std::to_string(neuronCount) + " " + layerName + " neuron(s)");
+            throw std::invalid_argument(std::format("{}: {} value(s) for {} {} neuron(s)", caller, valueCount,
+                                                    neuronCount, layerName));
         }
     }
 
-    std::vector<std::vector<Neuron>>    m_Layers;       ///< Hidden layers, then the output layer as the last one
-    std::vector<Neuron>                 m_InputLayer;   ///< Input layer
+    std::vector<std::vector<Neuron>> m_Layers; ///< Input layer, hidden layers and output layer, in this order
 };
+
+// a user-defined destructor or copy constructor would silently turn every move into a full copy
+static_assert(std::is_nothrow_move_constructible_v<Network>, "moving a Network must not copy its neurons");
 
 } // namespace backprop
 
