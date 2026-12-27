@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.28)
 
 project(
   backprop
-  VERSION 0.2.0
+  VERSION 0.3.0
   DESCRIPTION "Feed-forward neural network with backpropagation"
   LANGUAGES CXX)
 
