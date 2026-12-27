@@ -28,6 +28,8 @@
 
 #include <QVector>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 
 namespace backprop
 {
@@ -163,12 +165,14 @@ public:
      * @brief Creates a network with random start weights.
      *
      * The weights are drawn with rand(); seed it with srand() to get different weights in every run.
-     * @param layerSizes number of neurons per layer, from the input to the output layer. At least two layers are
-     *                   needed; this is not checked.
+     * @param layerSizes number of neurons per layer, from the input to the output layer; at least two layers with at
+     *                   least one neuron each
+     * @throws std::invalid_argument if there are too few layers or a layer has no neurons
      */
     Network(const QVector<int> &layerSizes)
     {
-        /// @todo check for at least one layer.
+        // check before creating any neuron: the destructor does not run if the constructor throws
+        CheckLayerSizes(layerSizes);
         // create input layer
         int inputLayerSize = layerSizes[0];
         m_InputLayer.resize(inputLayerSize);
@@ -180,7 +184,6 @@ public:
         m_Layers.resize(layerSizes.size()-1);
         for(int i=0; i<layerSizes.size()-1; i++)
         {
-            /// @todo check for at least one neuron.
             QVector<Neuron *> layer;
             layer.resize(layerSizes[i+1]);
             for(auto & it : layer)
@@ -211,12 +214,13 @@ public:
     }
     /**
      * @brief Computes the output of the network.
-     * @param inputValues one value per input neuron; the number is not checked
+     * @param inputValues one value per input neuron
      * @return one value between 0 and 1 per output neuron
+     * @throws std::invalid_argument if the number of values is wrong; the network stays unchanged
      */
     QVector<double> FeedForward(const QVector<double> &inputValues)
     {
-        /// @todo check number of inputs == input layer size
+        CheckValueCount("FeedForward", inputValues.size(), "input", m_InputLayer.size());
         // set input layer
         for(int i=0; i<inputValues.size(); i++)
         {
@@ -243,12 +247,13 @@ public:
      * @brief Adjusts all weights so that the output gets closer to the expected values.
      *
      * Works on the state left by the last FeedForward(), so call that with the matching input values first.
-     * @param outputValues expected output, one value per output neuron; the number is not checked
+     * @param outputValues expected output, one value per output neuron
      * @param gamma learning rate: the size of the training step
+     * @throws std::invalid_argument if the number of values is wrong; the network stays unchanged
      */
     void BackPropagation(const QVector<double> &outputValues, double gamma)
     {
-        /// @todo check number of outputs == output layer size
+        CheckValueCount("BackPropagation", outputValues.size(), "output", m_Layers.last().size());
         for(int i=0; i<m_Layers.size(); i++)
         {
             auto layer = m_Layers[m_Layers.size() - i - 1];
@@ -286,6 +291,47 @@ public:
     }
 
 private:
+    /// A network needs at least an input and an output layer.
+    static constexpr int MIN_LAYER_COUNT = 2;
+
+    /**
+     * @brief Throws if a network cannot be built with these layer sizes.
+     * @param layerSizes number of neurons per layer
+     * @throws std::invalid_argument if there are too few layers or a layer has no neurons
+     */
+    static void CheckLayerSizes(const QVector<int> &layerSizes)
+    {
+        if(layerSizes.size() < MIN_LAYER_COUNT)
+        {
+            throw std::invalid_argument("Network: " + std::to_string(layerSizes.size()) + " layer(s), at least "
+                                        + std::to_string(MIN_LAYER_COUNT) + " needed");
+        }
+        for(int i=0; i<layerSizes.size(); i++)
+        {
+            if(layerSizes[i] < 1)
+            {
+                throw std::invalid_argument("Network: layerSizes[" + std::to_string(i) + "] is "
+                                            + std::to_string(layerSizes[i]) + ", at least 1 needed");
+            }
+        }
+    }
+    /**
+     * @brief Throws if the number of values does not match the number of neurons.
+     * @param caller name of the called function, for the message
+     * @param valueCount number of values passed
+     * @param layerName name of the layer the values are for, for the message
+     * @param neuronCount number of neurons in that layer
+     * @throws std::invalid_argument if the numbers differ
+     */
+    static void CheckValueCount(const char *caller, qsizetype valueCount, const char *layerName, qsizetype neuronCount)
+    {
+        if(valueCount != neuronCount)
+        {
+            throw std::invalid_argument(std::string(caller) + ": " + std::to_string(valueCount) + " value(s) for "
+                                        + std::to_string(neuronCount) + " " + layerName + " neuron(s)");
+        }
+    }
+
     QVector<QVector<Neuron *>>  m_Layers;       ///< Hidden layers, then the output layer as the last one; owned
     QVector<Neuron *>           m_InputLayer;   ///< Input layer, owned
 };

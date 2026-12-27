@@ -47,8 +47,9 @@ constructor holds the number of neurons per layer, from input to output.
 Good to know:
 
 * All outputs lie between 0 and 1, so scale the expected values to that range.
-* The sizes are not checked: pass at least two layers, and exactly as many
-  values as there are input or output neurons.
+* A network needs at least two layers with at least one neuron each, and exactly
+  as many values as there are input or output neurons. Anything else throws a
+  `std::invalid_argument`.
 * Do not copy a `Network`; the copy shares its neurons with the original, and
   the program may crash when both are deleted.
 * The neurons have no bias. With too few hidden neurons the training may not
