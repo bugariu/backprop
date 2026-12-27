@@ -24,12 +24,14 @@
  *********************************************************************************/
 
 #include "network.h"
-#include <QDebug>
 #include <cstdlib>
 #include <ctime>
+#include <print>
+#include <utility>
+#include <vector>
 
 /// Training data: pairs of input values and the output expected for them
-QList<QPair<QVector<double>, QVector<double>>> inputs
+std::vector<std::pair<std::vector<double>, std::vector<double>>> inputs
 {
     // OR, AND, XOR
     {{0, 0}, {0, 0, 0}},
@@ -39,18 +41,13 @@ QList<QPair<QVector<double>, QVector<double>>> inputs
 };
 
 /**
- * @brief Trains the network with all inputs in turn, then prints its output for each of them.
+ * @brief Trains the network with all inputs in turn, then prints a table with its output for each of them.
  *
  * The learning rate gamma shrinks by the factor dd after every pass.
- * @param argc not used
- * @param argv not used
  * @return 0
  */
-int main(int argc, char *argv[])
+int main()
 {
-    Q_UNUSED(argc);
-    Q_UNUSED(argv);
-
     // the network draws its start weights with rand()
     srand(time(0));
     backprop::Network network{{2, 4, 3}};
@@ -66,9 +63,10 @@ int main(int argc, char *argv[])
         }
         gamma = gamma*dd;
     }
-    for(auto & it : inputs)
+    std::println("in    OR     AND    XOR");
+    for(const auto & it : inputs)
     {
         auto result = network.FeedForward(it.first);
-        qInfo() << result;
+        std::println("{} {}   {:.3f}  {:.3f}  {:.3f}", it.first[0], it.first[1], result[0], result[1], result[2]);
     }
 }
