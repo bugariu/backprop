@@ -38,7 +38,8 @@ namespace backprop
  * @brief Fully connected feed-forward network, trained with backpropagation.
  *
  * Every neuron is connected to all neurons of the layer before it. Hidden and output neurons use the sigmoid
- * function, so all outputs lie between 0 and 1. The neurons have no bias.
+ * function, so all outputs lie between 0 and 1. Each of them also has a bias, a trained value that is added to its
+ * weighted sum.
  *
  * One training step is a call of FeedForward() with the input values, followed by a call of BackPropagation() with
  * the output values expected for them.
@@ -51,7 +52,7 @@ class Network
 private:
 
     /**
-     * @brief A single neuron, together with the weights of its incoming connections.
+     * @brief A single neuron, together with its bias and the weights of its incoming connections.
      *
      * The neurons of the input layer have no predecessors; only their #m_Output is used.
      */
@@ -61,15 +62,17 @@ private:
         static constexpr double START_WEIGHT_LIMIT = 0.5;
     public:
         double              m_Output{0};    ///< Output value: f(#m_Net), or the input value in the input layer
-        double              m_Net{0};       ///< Weighted sum of the predecessors' outputs
+        double              m_Net{0};       ///< Bias plus the weighted sum of the predecessors' outputs
         double              m_Error{0};     ///< Error term (delta) of the last backpropagation
         QVector<Neuron *>   m_Predecessors; ///< Neurons of the previous layer, not owned
         QVector<double>     m_Weights;      ///< Weights in use, one per predecessor
         QVector<double>     m_NewWeights;   ///< Weights computed by the current step, see SetNewWeights()
+        double              m_Bias{0};      ///< Bias in use: works like a weight whose input is always 1
+        double              m_NewBias{0};   ///< Bias computed by the current step, see SetNewWeights()
         /// Creates a neuron without predecessors, as used in the input layer.
         Neuron() = default;
         /**
-         * @brief Creates a neuron with random start weights.
+         * @brief Creates a neuron with random start weights and the bias 0.
          *
          * The weights are drawn with rand(); seed it with srand() to get different weights in every run.
          * @param predecessors all neurons of the previous layer
@@ -91,7 +94,7 @@ private:
         void FeedForward()
         {
             m_Error = 0;
-            m_Net = 0;
+            m_Net = m_Bias;
             for(int i = 0; i< m_Weights.size(); i++)
             {
                 m_Net += m_Weights[i]*m_Predecessors[i]->m_Output;
@@ -99,9 +102,9 @@ private:
             m_Output = f(m_Net);
         }
         /**
-         * @brief Computes the error term and, from it, the new weights.
+         * @brief Computes the error term and, from it, the new weights and the new bias.
          *
-         * The new weights only take effect with SetNewWeights().
+         * They only take effect with SetNewWeights().
          * @param outputError output neuron: expected minus actual output;
          *                    hidden neuron: sum of the WeightedError() of all successors
          * @param gamma learning rate
@@ -112,11 +115,12 @@ private:
             BackPropAdjust(m_Error, gamma);
         }
         /**
-         * @brief Puts the weights computed by BackPropagation() into use.
+         * @brief Puts the weights and the bias computed by BackPropagation() into use.
          */
         void SetNewWeights()
         {
             m_Weights = m_NewWeights;
+            m_Bias = m_NewBias;
         }
         /**
          * @brief Share of this neuron's error that is passed back to a predecessor.
@@ -130,7 +134,7 @@ private:
     private:
         /**
          * @brief Activation function: the sigmoid 1/(1+exp(-x)).
-         * @param x weighted sum of the inputs
+         * @param x bias plus the weighted sum of the inputs
          * @return value between 0 and 1
          */
         double f(double x)
@@ -139,7 +143,7 @@ private:
         }
         /**
          * @brief Derivative of the activation function: f(x)*(1-f(x)).
-         * @param x weighted sum of the inputs
+         * @param x bias plus the weighted sum of the inputs
          * @return slope of f() at x
          */
         double df(double x)
@@ -148,7 +152,9 @@ private:
             return tmp*(1-tmp);
         }
         /**
-         * @brief Computes the new weights: weight + gamma * delta * output of the predecessor.
+         * @brief Computes the new weights and the new bias.
+         *
+         * New weight: weight + gamma * delta * output of the predecessor; new bias: bias + gamma * delta.
          * @param delta error term of this neuron
          * @param gamma learning rate
          */
@@ -158,11 +164,12 @@ private:
             {
                 m_NewWeights[i] = m_Weights[i] + gamma*delta*m_Predecessors[i]->m_Output;
             }
+            m_NewBias = m_Bias + gamma*delta;
         }
     };
 public:
     /**
-     * @brief Creates a network with random start weights.
+     * @brief Creates a network with random start weights; every bias starts at 0.
      *
      * The weights are drawn with rand(); seed it with srand() to get different weights in every run.
      * @param layerSizes number of neurons per layer, from the input to the output layer; at least two layers with at
@@ -244,7 +251,7 @@ public:
         return result;
     }
     /**
-     * @brief Adjusts all weights so that the output gets closer to the expected values.
+     * @brief Adjusts all weights and biases so that the output gets closer to the expected values.
      *
      * Works on the state left by the last FeedForward(), so call that with the matching input values first.
      * @param outputValues expected output, one value per output neuron
