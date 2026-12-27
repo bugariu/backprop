@@ -5,12 +5,12 @@ V 0.1.0
 * create a multi layer network
 * compute output for a input
 * implement backpropagation
-- documentation
+* documentation
 - rename files
 
 
 V 0.2.0
 =======
-- documentation
+* documentation
 - add unit tests?
 - templated container classes, string types etc.

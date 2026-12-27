@@ -1,6 +1,6 @@
 /******************************************************************************//**
  * @file
- * @brief Main routine
+ * @brief Example: trains a network to compute OR, AND and XOR
  *
  * @copyright Copyright (C) by Doru Julian Bugariu
  * julian@bugariu.eu
@@ -28,6 +28,7 @@
 #include <cstdlib>
 #include <ctime>
 
+/// Training data: pairs of input values and the output expected for them
 QList<QPair<QVector<double>, QVector<double>>> inputs
 {
     // OR, AND, XOR
@@ -37,6 +38,14 @@ QList<QPair<QVector<double>, QVector<double>>> inputs
     {{1, 1}, {1, 1, 0}},
 };
 
+/**
+ * @brief Trains the network with all inputs in turn, then prints its output for each of them.
+ *
+ * The learning rate gamma shrinks by the factor dd after every pass.
+ * @param argc not used
+ * @param argv not used
+ * @return 0
+ */
 int main(int argc, char *argv[])
 {
     Q_UNUSED(argc);

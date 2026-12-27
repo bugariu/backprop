@@ -23,6 +23,42 @@ Needed are CMake 3.28 or newer, a compiler with C++23 support and Qt 6 (Core).
 If Qt is not installed system-wide, add `-DCMAKE_PREFIX_PATH=<path to Qt>` to the
 first command.
 
+usage
+-----
+Copy `network.h` into your project and link Qt 6 Core. The list passed to the
+constructor holds the number of neurons per layer, from input to output.
+
+    #include "network.h"
+    #include <cstdlib>
+    #include <ctime>
+
+    srand(time(0));                             // the start weights come from rand()
+    backprop::Network network{{2, 4, 3}};       // 2 inputs, 4 hidden neurons, 3 outputs
+
+    // one training step; repeat it many times with all training data
+    network.FeedForward({0, 1});                // input values
+    network.BackPropagation({1, 0, 1}, 0.3);    // expected output, learning rate
+
+    // use the trained network
+    QVector<double> result = network.FeedForward({0, 1});
+
+Good to know:
+
+* All outputs lie between 0 and 1, so scale the expected values to that range.
+* The sizes are not checked: pass at least two layers, and exactly as many
+  values as there are input or output neurons.
+* Do not copy a `Network`; the copy shares its neurons with the original, and
+  the program may crash when both are deleted.
+* The neurons have no bias. With too few hidden neurons the training may not
+  succeed: the example does not learn all three functions with only two.
+
+documentation
+-------------
+The classes are documented in the source code. With Doxygen and Graphviz
+installed, this creates `doc/html/index.html`:
+
+    doxygen backprop.dox
+
 development
 -----------
 Development follows the [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow):

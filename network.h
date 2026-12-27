@@ -1,6 +1,6 @@
 /******************************************************************************//**
  * @file
- * @brief Main routine
+ * @brief Feed-forward neural network with backpropagation
  *
  * @copyright Copyright (C) by Doru Julian Bugariu
  * julian@bugariu.eu
@@ -33,7 +33,15 @@ namespace backprop
 {
 
 /**
- * @todo comment
+ * @brief Fully connected feed-forward network, trained with backpropagation.
+ *
+ * Every neuron is connected to all neurons of the layer before it. Hidden and output neurons use the sigmoid
+ * function, so all outputs lie between 0 and 1. The neurons have no bias.
+ *
+ * One training step is a call of FeedForward() with the input values, followed by a call of BackPropagation() with
+ * the output values expected for them.
+ *
+ * @warning Do not copy a network: the copy shares its neurons with the original, and both delete them.
  */
 class Network
 {
@@ -41,22 +49,28 @@ class Network
 private:
 
     /**
-     * @todo comment
+     * @brief A single neuron, together with the weights of its incoming connections.
+     *
+     * The neurons of the input layer have no predecessors; only their #m_Output is used.
      */
     class Neuron
     {
         /// Start weights are drawn from [-limit, limit]. Large ones saturate the sigmoid, and the training gets stuck.
         static constexpr double START_WEIGHT_LIMIT = 0.5;
     public:
-        double              m_Output{0};    ///< @todo comment
-        double              m_Net{0};       ///< @todo comment
-        double              m_Error{0};     ///< @todo comment
-        QVector<Neuron *>   m_Predecessors; ///< @todo comment
-        QVector<double>     m_Weights;      ///< @todo comment
-        QVector<double>     m_NewWeights;   ///< @todo comment
+        double              m_Output{0};    ///< Output value: f(#m_Net), or the input value in the input layer
+        double              m_Net{0};       ///< Weighted sum of the predecessors' outputs
+        double              m_Error{0};     ///< Error term (delta) of the last backpropagation
+        QVector<Neuron *>   m_Predecessors; ///< Neurons of the previous layer, not owned
+        QVector<double>     m_Weights;      ///< Weights in use, one per predecessor
+        QVector<double>     m_NewWeights;   ///< Weights computed by the current step, see SetNewWeights()
+        /// Creates a neuron without predecessors, as used in the input layer.
         Neuron() = default;
         /**
-         * @todo comment
+         * @brief Creates a neuron with random start weights.
+         *
+         * The weights are drawn with rand(); seed it with srand() to get different weights in every run.
+         * @param predecessors all neurons of the previous layer
          */
         Neuron(const QVector<Neuron *> &predecessors):
             m_Predecessors(predecessors)
@@ -70,7 +84,7 @@ private:
             SetNewWeights();
         }
         /**
-         * @todo comment
+         * @brief Computes #m_Net and #m_Output from the outputs of the predecessors.
          */
         void FeedForward()
         {
@@ -83,7 +97,12 @@ private:
             m_Output = f(m_Net);
         }
         /**
-         * @todo comment
+         * @brief Computes the error term and, from it, the new weights.
+         *
+         * The new weights only take effect with SetNewWeights().
+         * @param outputError output neuron: expected minus actual output;
+         *                    hidden neuron: sum of the WeightedError() of all successors
+         * @param gamma learning rate
          */
         void BackPropagation(double outputError, double gamma)
         {
@@ -91,14 +110,16 @@ private:
             BackPropAdjust(m_Error, gamma);
         }
         /**
-         * @todo comment
+         * @brief Puts the weights computed by BackPropagation() into use.
          */
         void SetNewWeights()
         {
             m_Weights = m_NewWeights;
         }
         /**
-         * @todo comment
+         * @brief Share of this neuron's error that is passed back to a predecessor.
+         * @param idx index of the predecessor
+         * @return error term times the weight of the connection to that predecessor
          */
         double WeightedError(int idx)
         {
@@ -106,14 +127,18 @@ private:
         }
     private:
         /**
-         * @todo comment
+         * @brief Activation function: the sigmoid 1/(1+exp(-x)).
+         * @param x weighted sum of the inputs
+         * @return value between 0 and 1
          */
         double f(double x)
         {
             return 1.0/(1+exp(-x));
         }
         /**
-         * @todo comment
+         * @brief Derivative of the activation function: f(x)*(1-f(x)).
+         * @param x weighted sum of the inputs
+         * @return slope of f() at x
          */
         double df(double x)
         {
@@ -121,7 +146,9 @@ private:
             return tmp*(1-tmp);
         }
         /**
-         * @todo comment
+         * @brief Computes the new weights: weight + gamma * delta * output of the predecessor.
+         * @param delta error term of this neuron
+         * @param gamma learning rate
          */
         void BackPropAdjust(double delta, double gamma)
         {
@@ -133,11 +160,15 @@ private:
     };
 public:
     /**
-     * @todo comment
+     * @brief Creates a network with random start weights.
+     *
+     * The weights are drawn with rand(); seed it with srand() to get different weights in every run.
+     * @param layerSizes number of neurons per layer, from the input to the output layer. At least two layers are
+     *                   needed; this is not checked.
      */
     Network(const QVector<int> &layerSizes)
     {
-        /// @todo check for at leas one layer.
+        /// @todo check for at least one layer.
         // create input layer
         int inputLayerSize = layerSizes[0];
         m_InputLayer.resize(inputLayerSize);
@@ -149,7 +180,7 @@ public:
         m_Layers.resize(layerSizes.size()-1);
         for(int i=0; i<layerSizes.size()-1; i++)
         {
-            /// @todo check for at leas one neuron.
+            /// @todo check for at least one neuron.
             QVector<Neuron *> layer;
             layer.resize(layerSizes[i+1]);
             for(auto & it : layer)
@@ -168,7 +199,7 @@ public:
         }
     }
     /**
-     * @todo comment
+     * @brief Deletes all neurons.
      */
     ~Network()
     {
@@ -179,7 +210,9 @@ public:
         }
     }
     /**
-     * @todo comment
+     * @brief Computes the output of the network.
+     * @param inputValues one value per input neuron; the number is not checked
+     * @return one value between 0 and 1 per output neuron
      */
     QVector<double> FeedForward(const QVector<double> &inputValues)
     {
@@ -207,7 +240,11 @@ public:
         return result;
     }
     /**
-     * @todo comment
+     * @brief Adjusts all weights so that the output gets closer to the expected values.
+     *
+     * Works on the state left by the last FeedForward(), so call that with the matching input values first.
+     * @param outputValues expected output, one value per output neuron; the number is not checked
+     * @param gamma learning rate: the size of the training step
      */
     void BackPropagation(const QVector<double> &outputValues, double gamma)
     {
@@ -238,9 +275,7 @@ public:
                 }
             }
         }
-        /**
-         * @todo comment
-         */
+        // switch to the new weights only now: the errors above are computed with the old ones
         for(auto & it1 : m_Layers)
         {
             for(auto & it2 : it1)
@@ -251,8 +286,8 @@ public:
     }
 
 private:
-    QVector<QVector<Neuron *>>  m_Layers;       ///< @todo comment
-    QVector<Neuron *>           m_InputLayer;   ///< @todo comment
+    QVector<QVector<Neuron *>>  m_Layers;       ///< Hidden layers, then the output layer as the last one; owned
+    QVector<Neuron *>           m_InputLayer;   ///< Input layer, owned
 };
 
 } // namespace backprop
