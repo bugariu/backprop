@@ -56,17 +56,17 @@ int main()
     double dd = 0.9999;
     for(int i=0; i<10000; i++)
     {
-        for(const auto & it : inputs)
+        for(const auto & [input, expected] : inputs)
         {
-            auto result = network.FeedForward(it.first);
-            network.BackPropagation(it.second, gamma);
+            network.FeedForward(input);
+            network.BackPropagation(expected, gamma);
         }
         gamma = gamma*dd;
     }
     std::println("in    OR     AND    XOR");
-    for(const auto & it : inputs)
+    for(const auto & [input, expected] : inputs)
     {
-        auto result = network.FeedForward(it.first);
-        std::println("{} {}   {:.3f}  {:.3f}  {:.3f}", it.first[0], it.first[1], result[0], result[1], result[2]);
+        auto result = network.FeedForward(input);
+        std::println("{} {}   {:.3f}  {:.3f}  {:.3f}", input[0], input[1], result[0], result[1], result[2]);
     }
 }

@@ -16,8 +16,8 @@ the results differ a little from run to run.
 
 build
 -----
-Needed are CMake 3.28 or newer and a compiler with C++23 support. The example
-prints with `std::println`; it was tested with GCC 15.
+Needed are CMake 3.28 or newer and a compiler and standard library with C++23
+support; tested with GCC 15. `network.h` does not compile with an older standard.
 
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build
@@ -25,8 +25,9 @@ prints with `std::println`; it was tested with GCC 15.
 
 usage
 -----
-Copy `network.h` into your project. The list passed to the constructor holds the
-number of neurons per layer, from input to output.
+Copy `network.h` into your project and compile it as C++23. The list passed to
+the constructor, a `std::vector<std::size_t>`, holds the number of neurons per
+layer, from input to output.
 
     #include "network.h"
     #include <cstdlib>
