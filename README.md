@@ -8,7 +8,7 @@ about
 backprop is a small feed-forward neural network with backpropagation, written
 in C++23 with Qt containers. The network is a single header, `network.h`; the
 number of layers and their sizes are free to choose, the hidden and output
-neurons use the sigmoid function.
+neurons use the sigmoid function and have a bias.
 
 The example in `main.cpp` trains a network with two inputs, four hidden neurons
 and three outputs to compute OR, AND and XOR. The start weights are random, so
@@ -52,8 +52,9 @@ Good to know:
   `std::invalid_argument`.
 * Do not copy a `Network`; the copy shares its neurons with the original, and
   the program may crash when both are deleted.
-* The neurons have no bias. With too few hidden neurons the training may not
-  succeed: the example does not learn all three functions with only two.
+* With very few hidden neurons the training can get stuck, depending on the start
+  weights. With only two instead of four, the example did not learn all three
+  functions in 1 of 1000 test runs.
 
 documentation
 -------------
