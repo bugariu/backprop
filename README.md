@@ -23,6 +23,10 @@ support; tested with GCC 15. `network.h` does not compile with an older standard
     cmake --build build
     ./build/backprop
 
+The unit tests in `network-test.cpp` run with
+
+    ctest --test-dir build --output-on-failure
+
 usage
 -----
 Copy `network.h` into your project and compile it as C++23. The list passed to

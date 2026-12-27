@@ -71,8 +71,6 @@ private:
      */
     class Neuron
     {
-        /// Start weights are drawn from [-limit, limit]. Large ones saturate the sigmoid, and the training gets stuck.
-        static constexpr double START_WEIGHT_LIMIT = 0.5;
     public:
         double              m_Output{0};    ///< Output value: f(#m_Net), or the input value in the input layer
         double              m_Net{0};       ///< Bias plus the weighted sum of the predecessors' outputs
@@ -181,6 +179,9 @@ private:
         }
     };
 public:
+    /// Start weights are drawn from [-limit, limit]. Large ones saturate the sigmoid, and the training gets stuck.
+    static constexpr double START_WEIGHT_LIMIT = 0.5;
+
     /**
      * @brief Creates a network with random start weights; every bias starts at 0.
      *
